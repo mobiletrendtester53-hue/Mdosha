@@ -1,0 +1,113 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local rEvents = ReplicatedStorage:WaitForChild("rEvents")
+local muscleEvent = player:WaitForChild("muscleEvent")
+local machineRemote = rEvents:WaitForChild("machineInteractRemote")
+local rebirthRemote = rEvents:WaitForChild("rebirthRemote")
+local equipPetEvent = rEvents:WaitForChild("equipPetEvent")
+
+local targetPosition = Vector3.new(-5497.26416, 58.40066, 4642.87891)
+
+local machine = workspace:WaitForChild("machinesFolder")
+    :WaitForChild("Industrial Bar Lift")
+    :WaitForChild("interactSeat")
+
+local function teleportToMachine()
+    local character = player.Character or player.CharacterAdded:Wait()
+    local hrp = character:WaitForChild("HumanoidRootPart")
+
+    hrp.CFrame = CFrame.new(targetPosition)
+    hrp.Velocity = Vector3.zero
+    hrp.RotVelocity = Vector3.zero
+
+    task.wait(0.5)
+
+    machineRemote:InvokeServer("useMachine", machine)
+end
+
+local function unequipAllPets()
+    local petsFolder = player:FindFirstChild("petsFolder")
+    if not petsFolder then return end
+
+    for _, folder in pairs(petsFolder:GetChildren()) do
+        if folder:IsA("Folder") then
+            for _, pet in pairs(folder:GetChildren()) do
+                equipPetEvent:FireServer("unequipPet", pet)
+            end
+        end
+    end
+
+    task.wait(0.15)
+end
+
+local function equipPets(name, amount)
+    local petsFolder = player:FindFirstChild("petsFolder")
+    if not petsFolder then return end
+
+    local count = 0
+
+    for _, folder in pairs(petsFolder:GetChildren()) do
+        if folder:IsA("Folder") then
+            for _, pet in pairs(folder:GetChildren()) do
+                if pet.Name == name then
+                    equipPetEvent:FireServer("equipPet", pet)
+                    count += 1
+
+                    if count >= amount then
+                        return
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function getRequiredStrength()
+    local leaderstats = player:WaitForChild("leaderstats")
+    local rebirths = leaderstats:WaitForChild("Rebirths").Value
+
+    local required = 10000 + (5000 * rebirths)
+
+    local ultimates = player:FindFirstChild("ultimatesFolder")
+    local golden = 0
+
+    if ultimates and ultimates:FindFirstChild("Golden Rebirth") then
+        golden = ultimates["Golden Rebirth"].Value
+    end
+
+    if golden >= 1 and golden <= 5 then
+        required = required * (1 - golden * 0.1)
+    end
+
+    return math.floor(required)
+end
+
+teleportToMachine()
+
+while true do
+    unequipAllPets()
+    equipPets("Omega Overlord", 8)
+    equipPets("Swift Samurai", 1)
+
+    local requiredStrength = getRequiredStrength()
+    local strength = player.leaderstats:WaitForChild("Strength")
+
+    while strength.Value < requiredStrength do
+        for _ = 1, 10 do
+            muscleEvent:FireServer("rep")
+        end
+        task.wait()
+    end
+
+    unequipAllPets()
+    equipPets("Titanium Hydra", 8)
+    equipPets("Tribal Overlord", 1)
+
+    task.wait(0.15)
+
+    rebirthRemote:InvokeServer("rebirthRequest")
+
+    task.wait(0.2)
+end
